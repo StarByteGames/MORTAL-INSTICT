@@ -28,6 +28,12 @@ func _process(_delta: float) -> void:
 	if current_weapon:
 		ammo_changed.emit(current_weapon.current_ammo, current_weapon.max_ammo, current_weapon.reserve_ammo)
 
+func _is_owner() -> bool:
+	var p: Node = get_parent()
+	if p != null and p.has_method("is_owner"):
+		return p.call("is_owner")
+	return false
+
 func switch_to(index: int) -> void:
 	if index < 0 or index >= weapons.size():
 		return
@@ -42,7 +48,10 @@ func switch_to(index: int) -> void:
 func _equip(index: int) -> void:
 	current_weapon = get_node_or_null(weapons[index]) as WeaponBase
 	if current_weapon:
-		current_weapon.visible = true
+		# owner sees only the viewmodel; keep world-space weapon hidden
+		current_weapon.visible = not _is_owner()
+		if _is_owner():
+			current_weapon.position = Vector3(0, -100, 0)
 		weapon_switched.emit(current_weapon)
 
 func get_current() -> WeaponBase:

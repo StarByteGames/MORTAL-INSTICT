@@ -28,6 +28,7 @@ var mouse_smoothing: bool = false
 var smoothing_strength: float = 30.0
 var _target_yaw: float = 0.0
 var _target_pitch: float = 0.0
+var _viewmodel_weapon: Node3D = null
 
 var player_id: int = 0
 var health: int = 100
@@ -51,6 +52,9 @@ var _jumped_this_frame: bool = false
 var _landing_offset: float = 0.0
 var _camera_base_height: float = 1.6
 var _target_fov: float = 70.0
+var _viewmodel_recoil_cd: float = 0.0
+var _aiming: bool = false
+var _fire_audio: AudioStreamPlayer = null
 var _was_on_floor: bool = true
 var _sliding: bool = false
 var _slide_timer: float = 0.0
@@ -102,6 +106,16 @@ func _ready() -> void:
 	if is_owner():
 		camera.current = true
 		_setup_viewmodel()
+		_fire_audio = AudioStreamPlayer.new()
+		_fire_audio.stream = load("res://Audio/gunshot.wav")
+		add_child(_fire_audio)
+		if weapon_manager:
+			weapon_manager.weapon_switched.connect(_on_weapon_switched)
+			if weapon_manager.get_current():
+				weapon_manager.get_current().visible = false
+			for w in weapon_manager.get_children():
+				if w is Node3D:
+					(w as Node3D).visible = false
 
 func is_owner() -> bool:
 	return multiplayer.get_unique_id() == player_id
@@ -184,47 +198,76 @@ func _setup_viewmodel() -> void:
 	var skin_mat: StandardMaterial3D = StandardMaterial3D.new()
 	skin_mat.albedo_color = Color(0.8, 0.66, 0.56, 1)
 	skin_mat.roughness = 0.5
-	var metal_mat: StandardMaterial3D = StandardMaterial3D.new()
-	metal_mat.albedo_color = Color(0.25, 0.27, 0.3, 1)
-	metal_mat.roughness = 0.35
-	metal_mat.metallic = 0.85
 
-	# Right forearm
-	var right_arm := CSGCombiner3D.new()
-	vm.add_child(right_arm)
-	_add_csg_cyl(right_arm, Vector3(0.12, -0.05, 0.05), 0.045, 0.22, Vector3(70, 0, 10), sleeve_mat)
-	# Right hand (palm)
-	_add_csg_sphere(right_arm, Vector3(0.08, -0.02, -0.12), 0.045, glove_mat)
-	# Index finger on trigger
-	_add_csg_cyl(right_arm, Vector3(0.04, -0.015, -0.16), 0.01, 0.055, Vector3(90, 0, 0), glove_mat)
-	# Other fingers wrapped around grip
-	for i in range(3):
-		_add_csg_cyl(right_arm, Vector3(0.02 - i*0.018, -0.025, -0.15), 0.01, 0.05, Vector3(70, 0, 0), glove_mat)
-	# Thumb
-	_add_csg_cyl(right_arm, Vector3(0.12, -0.01, -0.12), 0.012, 0.045, Vector3(90, 0, -40), glove_mat)
+	# Viewmodel weapon (instances the equipped weapon scene)
+	var weapon_view := Node3D.new()
+	weapon_view.name = "WeaponView"
+	vm.add_child(weapon_view)
+	weapon_view.position = Vector3(0.05, -0.05, -0.18)
+	_viewmodel_weapon = weapon_view
+	_update_viewmodel_weapon()
+	# (arms removed; only the weapon is shown)
 
-	# Pistol
-	var pistol := CSGCombiner3D.new()
-	vm.add_child(pistol)
-	pistol.position = Vector3(0.05, -0.05, -0.18)
-	# Grip
-	_add_csg_box(pistol, Vector3(0, -0.06, 0.02), Vector3(0.04, 0.1, 0.06), Vector3(10, 0, 0), metal_mat)
-	# Slide
-	_add_csg_box(pistol, Vector3(0, 0.02, -0.02), Vector3(0.045, 0.05, 0.14), Vector3(0, 0, 0), metal_mat)
-	# Trigger guard
-	_add_csg_box(pistol, Vector3(0, -0.02, 0.0), Vector3(0.042, 0.02, 0.05), Vector3(0, 0, 0), metal_mat)
-	# Trigger
-	_add_csg_cyl(pistol, Vector3(0, -0.015, -0.01), 0.006, 0.03, Vector3(90, 0, 0), metal_mat)
-	# Sights
-	_add_csg_box(pistol, Vector3(0, 0.05, -0.08), Vector3(0.01, 0.015, 0.02), Vector3(0, 0, 0), metal_mat)
+func _update_viewmodel_weapon() -> void:
+	if _viewmodel_weapon == null:
+		return
+	for c in _viewmodel_weapon.get_children():
+		c.queue_free()
+	if weapon_manager == null or weapon_manager.get_current() == null:
+		return
+	var cur: Node = weapon_manager.get_current()
+	var path: String = cur.scene_file_path
+	if path == "":
+		return
+	var packed: PackedScene = load(path) as PackedScene
+	if packed == null:
+		return
+	var inst: Node = packed.instantiate()
+	_viewmodel_weapon.add_child(inst)
+	# scale down to viewmodel size and orient
+	if inst is Node3D:
+		(inst as Node3D).scale = Vector3(1.4, 1.4, 1.4)
+		(inst as Node3D).rotation_degrees = Vector3(0, 180, 0)
 
-	# Left hand (support)
-	var left_arm := CSGCombiner3D.new()
-	vm.add_child(left_arm)
-	_add_csg_cyl(left_arm, Vector3(-0.05, -0.08, 0.0), 0.04, 0.18, Vector3(60, 0, -15), sleeve_mat)
-	_add_csg_sphere(left_arm, Vector3(-0.02, -0.05, -0.15), 0.04, glove_mat)
-	for i in range(4):
-		_add_csg_cyl(left_arm, Vector3(-0.04 - i*0.015, -0.05, -0.2), 0.01, 0.055, Vector3(90, 0, 0), glove_mat)
+func _on_weapon_switched(weapon: WeaponBase) -> void:
+	_update_viewmodel_weapon()
+	# owner sees only the viewmodel; hide world-space weapon
+	if is_owner():
+		if weapon:
+			weapon.visible = false
+		if weapon_manager:
+			for w in weapon_manager.get_children():
+				if w is Node3D:
+					(w as Node3D).visible = false
+
+func _viewmodel_recoil() -> void:
+	if _viewmodel_weapon == null:
+		return
+	var start_pos: Vector3 = _viewmodel_weapon.position
+	var start_rot: Vector3 = _viewmodel_weapon.rotation
+	var tw := _viewmodel_weapon.create_tween()
+	tw.tween_property(_viewmodel_weapon, "position", start_pos + Vector3(0, 0, 0.06), 0.05) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_viewmodel_weapon, "position", start_pos, 0.12) \
+		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+func _viewmodel_reload() -> void:
+	if _viewmodel_weapon == null or _viewmodel_weapon.get_child_count() == 0:
+		return
+	var w: Node = _viewmodel_weapon.get_child(0)
+	var slide: Node3D = w.get_node_or_null("Slide") as Node3D
+	if slide:
+		var s0: Vector3 = slide.position
+		var st := slide.create_tween()
+		st.tween_property(slide, "position", s0 + Vector3(0, 0, 0.06), 0.1)
+		st.tween_property(slide, "position", s0 + Vector3(0, 0, 0.06), 0.15)
+		st.tween_property(slide, "position", s0, 0.1)
+	var mag: Node3D = w.get_node_or_null("Magazine") as Node3D
+	if mag:
+		var m0: Vector3 = mag.position
+		var mt := mag.create_tween()
+		mt.tween_property(mag, "position", m0 + Vector3(0, -0.15, 0), 0.2)
+		mt.tween_property(mag, "position", m0, 0.25)
 
 func _setup_body_model() -> void:
 	var body: MeshInstance3D = MeshInstance3D.new()
@@ -243,96 +286,6 @@ func _setup_body_model() -> void:
 	body.material_override = body_mat
 	add_child(body)
 	body.visible = not is_owner()
-
-func _setup_first_person_arms() -> void:
-	var arms: Node3D = Node3D.new()
-	arms.name = "Arms"
-	camera.add_child(arms)
-	arms.position = Vector3(0.0, -0.15, -0.1)
-
-	var sleeve_mat: StandardMaterial3D = StandardMaterial3D.new()
-	sleeve_mat.albedo_color = Color(0.9, 0.9, 0.9, 1)
-	sleeve_mat.roughness = 0.65
-	sleeve_mat.metallic = 0.2
-	var fabric_tex: Texture2D = load("res://Materials/fabric_albedo.png")
-	if fabric_tex:
-		sleeve_mat.albedo_texture = fabric_tex
-		sleeve_mat.uv1_scale = Vector3(2.0, 2.0, 1.0)
-	var normal_tex: Texture2D = load("res://Materials/normal_map.png")
-	if normal_tex:
-		sleeve_mat.normal_enabled = true
-		sleeve_mat.normal_texture = normal_tex
-		sleeve_mat.normal_scale = 0.6
-
-	var skin_mat: StandardMaterial3D = StandardMaterial3D.new()
-	skin_mat.albedo_color = Color(1.0, 1.0, 1.0, 1)
-	skin_mat.roughness = 0.55
-	skin_mat.metallic = 0.02
-	var skin_tex: Texture2D = load("res://Materials/skin_albedo.png")
-	if skin_tex:
-		skin_mat.albedo_texture = skin_tex
-		skin_mat.uv1_scale = Vector3(1.5, 1.5, 1.0)
-	if normal_tex:
-		skin_mat.normal_enabled = true
-		skin_mat.normal_texture = normal_tex
-		skin_mat.normal_scale = 0.4
-
-	var glove_mat: StandardMaterial3D = StandardMaterial3D.new()
-	glove_mat.albedo_color = Color(0.08, 0.09, 0.12, 1)
-	glove_mat.roughness = 0.35
-	glove_mat.metallic = 0.25
-
-	for side in [-1.0, 1.0]:
-		# sleeve (upper arm)
-		var sleeve: MeshInstance3D = MeshInstance3D.new()
-		var sleeve_mesh: CapsuleMesh = CapsuleMesh.new()
-		sleeve_mesh.radius = 0.05
-		sleeve_mesh.height = 0.32
-		sleeve_mesh.radial_segments = 16
-		sleeve_mesh.rings = 8
-		sleeve.mesh = sleeve_mesh
-		sleeve.position = Vector3(side * 0.18, 0.0, -0.12)
-		sleeve.rotation_degrees = Vector3(75.0, 0.0, side * 12.0)
-		sleeve.material_override = sleeve_mat
-		arms.add_child(sleeve)
-		# forearm
-		var forearm: MeshInstance3D = MeshInstance3D.new()
-		var forearm_mesh: CapsuleMesh = CapsuleMesh.new()
-		forearm_mesh.radius = 0.042
-		forearm_mesh.height = 0.28
-		forearm_mesh.radial_segments = 16
-		forearm_mesh.rings = 8
-		forearm.mesh = forearm_mesh
-		forearm.position = Vector3(side * 0.14, -0.06, -0.32)
-		forearm.rotation_degrees = Vector3(82.0, 0.0, side * 8.0)
-		forearm.material_override = skin_mat
-		arms.add_child(forearm)
-		# hand
-		var hand: MeshInstance3D = MeshInstance3D.new()
-		var hand_mesh: SphereMesh = SphereMesh.new()
-		hand_mesh.radius = 0.05
-		hand_mesh.height = 0.1
-		hand_mesh.radial_segments = 16
-		hand_mesh.rings = 8
-		hand.mesh = hand_mesh
-		hand.position = Vector3(side * 0.12, -0.09, -0.48)
-		hand.material_override = glove_mat
-		arms.add_child(hand)
-		# fingers (2 segments each)
-		for i in range(5):
-			var x: float = side * (0.08 + i * 0.022)
-			for seg in range(2):
-				var finger: MeshInstance3D = MeshInstance3D.new()
-				var fm: CapsuleMesh = CapsuleMesh.new()
-				fm.radius = 0.011
-				fm.height = 0.04
-				fm.radial_segments = 8
-				fm.rings = 4
-				finger.mesh = fm
-				finger.position = Vector3(x, -0.09 - seg * 0.015, -0.50 - seg * 0.035)
-				finger.rotation_degrees = Vector3(80.0, 0.0, 0.0)
-				finger.material_override = glove_mat
-				arms.add_child(finger)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_owner():
@@ -570,6 +523,8 @@ func _apply_movement(delta: float, input_dir: Vector2, sprinting: bool, jump: bo
 		_target_fov += 5.0
 	if _sliding:
 		_target_fov += 3.0
+	if _aiming:
+		_target_fov -= 20.0
 	if landed and is_owner():
 		_landing_offset = -0.08
 	# blocked stand handling
@@ -606,6 +561,18 @@ func _update_head_bob(delta: float, input_dir: Vector2, on_floor: bool, sprintin
 func _process(_delta: float) -> void:
 	if not is_owner():
 		return
+	_viewmodel_recoil_cd = max(_viewmodel_recoil_cd - _delta, 0.0)
+	_aiming = Input.is_action_pressed("aim")
+	# keep world-space weapons hidden for the owner (and push them out of view)
+	if is_owner() and weapon_manager:
+		for w in weapon_manager.get_children():
+			if w is Node3D:
+				var wn: Node3D = w as Node3D
+				wn.visible = false
+				wn.position = Vector3(0, -100, 0)
+	if _viewmodel_weapon:
+		var aim_pos: Vector3 = Vector3(0.02, -0.03, -0.16) if _aiming else Vector3(0.05, -0.05, -0.18)
+		_viewmodel_weapon.position = _viewmodel_weapon.position.lerp(aim_pos, 10.0 * _delta)
 	camera.fov = lerp(camera.fov, _target_fov, 8.0 * _delta)
 	var roll_target: float = -_input_dir.x * 0.05
 	if _sliding:
@@ -615,9 +582,15 @@ func _process(_delta: float) -> void:
 		return
 	if Input.is_action_pressed("fire"):
 		rpc_request_fire.rpc_id(1)
-	if Input.is_action_pressed("reload"):
+		if _viewmodel_recoil_cd <= 0.0:
+			_viewmodel_recoil()
+			_viewmodel_recoil_cd = 0.12
+			if _fire_audio:
+				_fire_audio.play()
+	if Input.is_action_just_pressed("reload"):
 		if weapon_manager:
 			weapon_manager.try_reload()
+		_viewmodel_reload()
 
 @rpc("any_peer", "unreliable", "call_local")
 func rpc_submit_input(input_dir: Vector2, sprint: bool, crouch: bool, jump: bool, yaw: float, pitch: float) -> void:
@@ -684,8 +657,45 @@ func rpc_update_state(pos: Vector3, rot_y: float, pitch: float, hp: int, crouch:
 			global_position = global_position.lerp(server_position, 0.2)
 
 @rpc("authority", "reliable", "call_local")
-func rpc_spawn_impact(pos: Vector3) -> void:
-	# called on all clients via NetworkManager? handled here for simplicity
+func rpc_spawn_impact(from: Vector3, pos: Vector3, normal: Vector3) -> void:
+	# tracer (visible bullet)
+	var tracer: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	var length: float = from.distance_to(pos)
+	box.size = Vector3(0.02, 0.02, length if length > 0.001 else 0.001)
+	tracer.mesh = box
+	var tmat: StandardMaterial3D = StandardMaterial3D.new()
+	tmat.albedo_color = Color(1.0, 0.9, 0.3, 1.0)
+	tmat.emission_enabled = true
+	tmat.emission = Color(1.0, 0.9, 0.3, 1.0)
+	tmat.emission_energy_multiplier = 4.0
+	tracer.material_override = tmat
+	get_tree().current_scene.add_child(tracer)
+	tracer.global_position = (from + pos) * 0.5
+	if length > 0.001:
+		tracer.look_at(pos, Vector3.UP)
+	var tt: Tween = tracer.create_tween()
+	tt.tween_property(tracer, "scale", Vector3(0.0, 0.0, 1.0), 0.08)
+	tt.tween_callback(tracer.queue_free)
+
+	# dent (bullet hole) on the surface
+	var dent: MeshInstance3D = MeshInstance3D.new()
+	var disk: CylinderMesh = CylinderMesh.new()
+	disk.top_radius = 0.05
+	disk.bottom_radius = 0.05
+	disk.height = 0.01
+	dent.mesh = disk
+	var dmat: StandardMaterial3D = StandardMaterial3D.new()
+	dmat.albedo_color = Color(0.05, 0.05, 0.05, 1)
+	dmat.roughness = 1.0
+	dent.material_override = dmat
+	get_tree().current_scene.add_child(dent)
+	dent.global_position = pos + normal * 0.005
+	if normal.length() > 0.001:
+		dent.look_at(pos + normal, Vector3.UP)
+		dent.rotate_object_local(Vector3.RIGHT, deg_to_rad(90.0))
+
+	# impact flash
 	var impact: MeshInstance3D = MeshInstance3D.new()
 	var sphere: SphereMesh = SphereMesh.new()
 	sphere.radius = 0.06
@@ -702,3 +712,12 @@ func rpc_spawn_impact(pos: Vector3) -> void:
 	var tween: Tween = impact.create_tween()
 	tween.tween_property(impact, "scale", Vector3.ZERO, 0.25)
 	tween.tween_callback(impact.queue_free)
+
+	# hit sound
+	var hit_audio: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+	hit_audio.stream = load("res://Audio/hit.wav")
+	hit_audio.global_position = pos
+	get_tree().current_scene.add_child(hit_audio)
+	hit_audio.play()
+	var _t: SceneTreeTimer = get_tree().create_timer(1.0)
+	_t.timeout.connect(hit_audio.queue_free)

@@ -1,0 +1,173 @@
+[gd_scene format=3 uid="uid://bkb4pnalyhcn"]
+
+[ext_resource type="Script" uid="uid://boooiq730yefu" path="res://Weapons/hitscan_weapon.gd" id="1"]
+[ext_resource type="Material" path="res://Materials/weapon_mat.tres" id="2"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(0.075, 0.085, 0.2)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
+top_radius = 0.024
+bottom_radius = 0.024
+height = 0.34
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tube"]
+top_radius = 0.02
+bottom_radius = 0.02
+height = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_heatshield"]
+size = Vector3(0.062, 0.016, 0.18)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_accent"]
+albedo_color = Color(0.2, 0.08, 0.05, 1)
+metallic = 0.3
+roughness = 0.4
+emission_enabled = true
+emission = Color(1, 0.3, 0.05, 1)
+emission_energy_multiplier = 2.2
+
+[sub_resource type="BoxMesh" id="BoxMesh_pump"]
+size = Vector3(0.06, 0.05, 0.12)
+
+[sub_resource type="BoxMesh" id="BoxMesh_pump_ridge"]
+size = Vector3(0.062, 0.008, 0.012)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stock"]
+size = Vector3(0.06, 0.07, 0.26)
+
+[sub_resource type="BoxMesh" id="BoxMesh_stock_pad"]
+size = Vector3(0.062, 0.075, 0.012)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_grip"]
+albedo_color = Color(0.1, 0.08, 0.07, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_grip"]
+size = Vector3(0.036, 0.075, 0.045)
+
+[sub_resource type="BoxMesh" id="BoxMesh_trigger_guard"]
+size = Vector3(0.044, 0.02, 0.06)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_trigger"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.026
+
+[sub_resource type="BoxMesh" id="BoxMesh_ejector"]
+size = Vector3(0.02, 0.024, 0.03)
+
+[sub_resource type="BoxMesh" id="BoxMesh_barrel_clamp"]
+size = Vector3(0.03, 0.03, 0.02)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mag_cap"]
+size = Vector3(0.022, 0.022, 0.014)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bead"]
+size = Vector3(0.008, 0.008, 0.008)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sight"]
+size = Vector3(0.012, 0.02, 0.02)
+
+[node name="Shotgun" type="Node3D" unique_id=1856749530]
+script = ExtResource("1")
+weapon_name = "Shotgun"
+max_ammo = 8
+reserve_ammo = 32
+damage = 65.0
+fire_rate = 0.85
+recoil_pitch = 0.045
+recoil_yaw = 0.022
+
+[node name="Body" type="MeshInstance3D" parent="." unique_id=1298000352]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.02)
+mesh = SubResource("BoxMesh_body")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Barrel" type="MeshInstance3D" parent="." unique_id=756990515]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.02, -0.26)
+mesh = SubResource("CylinderMesh_barrel")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Tube" type="MeshInstance3D" parent="." unique_id=1348754111]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, -0.04, -0.24)
+mesh = SubResource("CylinderMesh_tube")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Heatshield" type="MeshInstance3D" parent="." unique_id=347819628]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, -0.24)
+mesh = SubResource("BoxMesh_heatshield")
+surface_material_override/0 = SubResource("StandardMaterial3D_accent")
+
+[node name="Pump" type="MeshInstance3D" parent="." unique_id=955037988]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, -0.18)
+mesh = SubResource("BoxMesh_pump")
+surface_material_override/0 = ExtResource("2")
+
+[node name="PumpRidge1" type="MeshInstance3D" parent="." unique_id=1472738741]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.045, -0.16)
+mesh = SubResource("BoxMesh_pump_ridge")
+surface_material_override/0 = ExtResource("2")
+
+[node name="PumpRidge2" type="MeshInstance3D" parent="." unique_id=1434883413]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.045, -0.19)
+mesh = SubResource("BoxMesh_pump_ridge")
+surface_material_override/0 = ExtResource("2")
+
+[node name="PumpRidge3" type="MeshInstance3D" parent="." unique_id=19099588]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.045, -0.22)
+mesh = SubResource("BoxMesh_pump_ridge")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Stock" type="MeshInstance3D" parent="." unique_id=77758401]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0.20359448)
+mesh = SubResource("BoxMesh_stock")
+surface_material_override/0 = ExtResource("2")
+
+[node name="StockPad" type="MeshInstance3D" parent="." unique_id=1450438085]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.01, 0.3385526)
+mesh = SubResource("BoxMesh_stock_pad")
+surface_material_override/0 = SubResource("StandardMaterial3D_grip")
+
+[node name="Grip" type="MeshInstance3D" parent="." unique_id=352773709]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, -0.17364818, 0, 0.17364818, 0.9848077, 0, -0.047215134, 0.06)
+mesh = SubResource("BoxMesh_grip")
+surface_material_override/0 = SubResource("StandardMaterial3D_grip")
+
+[node name="TriggerGuard" type="MeshInstance3D" parent="." unique_id=1272242650]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0)
+mesh = SubResource("BoxMesh_trigger_guard")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Trigger" type="MeshInstance3D" parent="." unique_id=402279070]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, -0.03, -0.01)
+mesh = SubResource("CylinderMesh_trigger")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Ejector" type="MeshInstance3D" parent="." unique_id=1151913426]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.04, 0.02, -0.05)
+mesh = SubResource("BoxMesh_ejector")
+surface_material_override/0 = ExtResource("2")
+
+[node name="BarrelClamp" type="MeshInstance3D" parent="." unique_id=1580184431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, -0.12)
+mesh = SubResource("BoxMesh_barrel_clamp")
+surface_material_override/0 = ExtResource("2")
+
+[node name="MagCap" type="MeshInstance3D" parent="." unique_id=824264388]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.04, -0.39)
+mesh = SubResource("BoxMesh_mag_cap")
+surface_material_override/0 = ExtResource("2")
+
+[node name="Bead" type="MeshInstance3D" parent="." unique_id=1274730131]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.055, -0.42)
+mesh = SubResource("BoxMesh_bead")
+surface_material_override/0 = SubResource("StandardMaterial3D_accent")
+
+[node name="Sight" type="MeshInstance3D" parent="." unique_id=15311614]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, -0.1)
+mesh = SubResource("BoxMesh_sight")
+surface_material_override/0 = SubResource("StandardMaterial3D_accent")
+
+[node name="Muzzle" type="Node3D" parent="." unique_id=1056604538]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.44)
