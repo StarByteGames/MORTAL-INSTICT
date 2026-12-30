@@ -9,7 +9,7 @@ signal player_despawned(peer_id: int)
 const PORT: int = 7777
 const MAX_CLIENTS: int = 16
 
-var peer: ENetMultiplayerPeer = null
+var peer: MultiplayerPeer = null
 
 func _ready() -> void:
 	multiplayer.peer_connected.connect(_on_peer_connected)
@@ -36,11 +36,22 @@ func join_game(address: String) -> void:
 		return
 	multiplayer.multiplayer_peer = peer
 
+func start_session(new_peer: MultiplayerPeer, as_host: bool) -> void:
+	if peer:
+		peer.close()
+	peer = new_peer
+	multiplayer.multiplayer_peer = peer
+	if as_host:
+		spawn_player(1)
+
 func disconnect_game() -> void:
 	if peer:
 		peer.close()
 		peer = null
 	multiplayer.multiplayer_peer = null
+	var steam = get_node_or_null("/root/SteamManager")
+	if steam != null and steam.has_method("leave_lobby"):
+		steam.call("leave_lobby")
 
 func _on_peer_connected(id: int) -> void:
 	if multiplayer.is_server():

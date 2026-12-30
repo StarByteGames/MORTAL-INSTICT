@@ -54,6 +54,11 @@ func _ready() -> void:
 	NetworkManager.connected_to_server.connect(_on_connected)
 	NetworkManager.connection_failed.connect(_on_failed)
 	NetworkManager.server_disconnected.connect(_on_disconnected)
+	var steam = get_node_or_null("/root/SteamManager")
+	if steam:
+		steam.steam_host_ready.connect(_on_steam_host_ready)
+		steam.steam_join_ready.connect(_on_steam_join_ready)
+		steam.steam_error.connect(_on_steam_error)
 
 func _build_ui() -> void:
 	_menu_camera = Camera3D.new()
@@ -167,6 +172,18 @@ func _build_play_screen(parent: Control) -> Control:
 	join.pressed.connect(_on_join)
 	c.add_child(join)
 
+	var host_steam := Button.new()
+	host_steam.text = "Host via Steam"
+	host_steam.custom_minimum_size = Vector2(300, 45)
+	host_steam.pressed.connect(_on_host_steam)
+	c.add_child(host_steam)
+
+	var join_steam := Button.new()
+	join_steam.text = "Join via Steam"
+	join_steam.custom_minimum_size = Vector2(300, 45)
+	join_steam.pressed.connect(_on_join_steam)
+	c.add_child(join_steam)
+
 	var addr := LineEdit.new()
 	addr.name = "AddressInput"
 	addr.placeholder_text = "IP address (default 127.0.0.1)"
@@ -200,6 +217,40 @@ func _on_join() -> void:
 	NetworkManager.join_game(addr)
 	var status: Label = play.find_child("StatusLabel", true, false)
 	status.text = "Connecting..."
+
+func _on_host_steam() -> void:
+	var steam = get_node_or_null("/root/SteamManager")
+	var status: Label = _screens["play"].find_child("StatusLabel", true, false)
+	if steam == null or not steam.get("available"):
+		if status: status.text = "Steam not available"
+		return
+	var ok: bool = steam.call("host_lobby")
+	if not ok:
+		if status: status.text = "Steam not ready"
+		return
+	if status: status.text = "Hosting via Steam..."
+
+func _on_join_steam() -> void:
+	var steam = get_node_or_null("/root/SteamManager")
+	var status: Label = _screens["play"].find_child("StatusLabel", true, false)
+	if steam == null or not steam.get("available"):
+		if status: status.text = "Steam not available"
+		return
+	var ok: bool = steam.call("join_first_lobby")
+	if not ok:
+		if status: status.text = "Steam not ready"
+		return
+	if status: status.text = "Searching Steam lobbies..."
+
+func _on_steam_host_ready(_lobby_id: int) -> void:
+	_set_state("in_game")
+
+func _on_steam_join_ready(_host_steam_id: int) -> void:
+	pass
+
+func _on_steam_error(reason: String) -> void:
+	var status: Label = _screens["play"].find_child("StatusLabel", true, false)
+	if status: status.text = reason
 
 func _build_paused_screen(parent: Control) -> Control:
 	var center := CenterContainer.new()

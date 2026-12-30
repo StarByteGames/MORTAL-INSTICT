@@ -15,4 +15,18 @@ func _ready() -> void:
 		var ui: Node = get_node_or_null("MenuManager")
 		if ui:
 			ui._set_state("in_game")
+	elif args.has("--steam-host"):
+		var steam = get_node_or_null("/root/SteamManager")
+		if steam:
+			steam.call("host_lobby")
+		var ui: Node = get_node_or_null("MenuManager")
+		if ui:
+			ui._set_state("in_game")
+	elif args.has("--steam-join"):
+		var steam = get_node_or_null("/root/SteamManager")
+		if steam:
+			steam.call("join_first_lobby")
+		var ui: Node = get_node_or_null("MenuManager")
+		if ui:
+			ui._set_state("in_game")
 	# else: show ConnectionUI for manual host/join
